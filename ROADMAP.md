@@ -101,10 +101,11 @@ Shipped:
   tailnet is the security boundary** — briefs hold private content, so nothing is
   ever on a public URL (HANDOFF § Security). Human setup, no code (HUMAN_TODO §8).
 
-**Open / unverified:** the iOS app must fetch feeds **on-device**. Apple Podcasts
-and Overcast are server-side crawlers and *cannot* reach a tailnet. Downcast and
-iCatcher! are the candidates — **not yet confirmed**. If neither works on-device,
-that's a transport design decision to revisit, not something to hack around.
+**iOS app: VERIFIED (2026-07-27).** The app must fetch feeds **on-device**; Apple
+Podcasts and Overcast are server-side crawlers and *cannot* reach a tailnet.
+**Downcast** was confirmed working end-to-end — it fetches the tailnet feed on
+device, shows the episodes, and plays them. (iCatcher! is a likely second option,
+untested.) This was the design's one unverified assumption; it holds.
 
 **Deliberately not built:** OS service installers / supervision for the server
 (consistent with ISSUE-2 — staying-running is the human's choice), any web player

@@ -336,13 +336,14 @@ tunnel works and you're basically done.
 
 Then add it to a podcast app. **⚠️ Not every app works:** the app must fetch feeds
 **on the device**. **Apple Podcasts and Overcast can't** — their servers fetch the
-feed, and those servers aren't on your tailnet. Use an on-device fetcher —
-**Downcast** or **iCatcher!** (both paid, one-time). Add the feed by URL and it
-should pull the episodes.
+feed, and those servers aren't on your tailnet. Use an on-device fetcher:
+**Downcast** (confirmed working — add the feed by URL and it pulls the episodes) or
+likely **iCatcher!** (untested). Both are paid, one-time.
 
-**This app behavior is the one unverified assumption in the design.** If neither app
-loads the feed even with the Safari test passing, **flag it** — the fix is a
-transport decision, not a workaround.
+Note: a raw feed URL opened in **Safari** shows a "this is a link to an RSS feed"
+dialog rather than rendering it — that's normal (iOS has no built-in RSS viewer),
+and it still confirms the tunnel reached the desktop. Subscribe in the app, not
+Safari.
 
 ### Keeping it reachable
 - **Tailscale must be connected on the phone** when the app polls (enable
