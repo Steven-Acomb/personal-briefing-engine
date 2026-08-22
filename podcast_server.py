@@ -1,9 +1,14 @@
 """Podcast feed + audio server — a tiny, stateless static file server.
 
-Serves exactly two things so an iOS podcast app can subscribe to a briefing:
+Serves the podcast to an iOS app, plus a liveness root:
 
+    GET /                       200 index of available feeds (liveness probe target)
     GET /feed/<briefing>.xml    the generated podcast feed (briefs/feeds/)
     GET /audio/<file>.mp3       the episode audio (briefs/)
+
+The root returns 200 (not 404) so health checks that probe `/` — e.g. the home
+hub's `urllib.urlopen` liveness probe, which treats a raised 404 as "down" — see a
+live server. Still read-only and stateless: no auth, no writes, no config access.
 
 Deliberately separate from the authoring UI (`python -m web`, port 8765): this is
 a different process on a different port with no config access, no write endpoints,
@@ -38,6 +43,16 @@ FEEDS_DIR = BRIEFS_DIR / "feeds"
 
 def create_app() -> Flask:
     app = Flask(__name__)
+
+    @app.get("/")
+    def index():
+        """A 200 liveness/index page listing the available feeds (read-only)."""
+        feeds = sorted(p.stem for p in FEEDS_DIR.glob("*.xml")) if FEEDS_DIR.exists() else []
+        items = "".join(f'<li><a href="/feed/{f}.xml">{f}</a></li>' for f in feeds)
+        return (
+            "<!doctype html><meta charset=utf-8><title>Podcast feeds</title>"
+            "<h1>Podcast feeds</h1><ul>" + (items or "<li>(none generated yet)</li>") + "</ul>"
+        ), 200
 
     @app.get("/feed/<briefing>.xml")
     def feed(briefing: str):
