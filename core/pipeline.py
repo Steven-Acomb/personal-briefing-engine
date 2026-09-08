@@ -44,6 +44,8 @@ class BriefResult:
     dry_run: bool
     skipped: bool = False
     failed: bool = False  # a source errored — brief (if any) is incomplete
+    prompt_path: Path | None = None  # provenance sidecar: exact prompt sent
+    inputs_path: Path | None = None  # provenance sidecar: raw inputs (jsonl)
 
 
 def gather_items(
@@ -179,6 +181,8 @@ def run_briefing(
     text_path = briefs_dir / f"{briefing.name}-{stamp}.md"
 
     # --- text (source of truth) ---
+    prompt_path: Path | None = None
+    inputs_path: Path | None = None
     if dry_run:
         text = (
             f"# DRY RUN — {briefing.name} @ {stamp}\n\n"
@@ -186,13 +190,24 @@ def run_briefing(
             f"{sorted({i.source for i in items})}."
         )
     else:
-        from core.synthesize import synthesize  # lazy: dry runs need no API key
+        from core.synthesize import MODEL, build_prompt, synthesize  # lazy: dry runs need no API key
 
         period = (min(i.timestamp for i in items), max(i.timestamp for i in items))
         text = synthesize(
             briefing, items, period=period, source_contexts=gathered.contexts
         )
     text_path.write_text(text, encoding="utf-8")
+
+    # --- provenance sidecars (real runs only): exact prompt + raw inputs, so a
+    # brief is reproducible and every thread traces back to its source messages.
+    if not dry_run:
+        from core import provenance  # lazy
+
+        system, user_prompt = build_prompt(
+            briefing, items, period=period, source_contexts=gathered.contexts
+        )
+        prompt_path = provenance.write_prompt(text_path, system, user_prompt, model=MODEL)
+        inputs_path = provenance.write_inputs(text_path, items)
 
     # --- audio (derived) ---
     audio_path: Path | None = None
@@ -217,6 +232,8 @@ def run_briefing(
             text_path=text_path,
             audio_path=audio_path,
             status="partial" if errors else "delivered",
+            prompt_path=prompt_path,
+            inputs_path=inputs_path,
         )
 
     # --- delivery (dry runs must not clobber the real 'latest' pointer) ---
@@ -232,4 +249,6 @@ def run_briefing(
         delivered=delivered,
         dry_run=dry_run,
         failed=bool(errors),
+        prompt_path=prompt_path,
+        inputs_path=inputs_path,
     )

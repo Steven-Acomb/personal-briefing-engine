@@ -67,6 +67,10 @@ def _run_one(briefing, *, dry_run: bool, audio: bool) -> None:
     if result.audio_path:
         print(f"  audio:     {result.audio_path}")
     print(f"  delivered: {[str(p) for p in result.delivered]}")
+    if result.prompt_path:
+        print(f"  prompt:    {result.prompt_path}")
+    if result.inputs_path:
+        print(f"  inputs:    {result.inputs_path}")
     if result.failed:
         print("  ⚠ INCOMPLETE — a source errored; see briefs/FAILED-"
               f"{briefing.name}.txt and logs/briefing.log")
@@ -91,6 +95,51 @@ def cmd_history(args) -> None:
             f"{r['generated_at']}  {r['briefing_id']:16} {r['status']:10} "
             f"{r['text_path']}"
         )
+
+
+def cmd_show(args) -> None:
+    """Trace a brief back to its sources: show its paths and a per-source
+    breakdown of the raw inputs that fed it (from the provenance sidecar)."""
+    import json
+    from pathlib import Path
+
+    from core import store
+
+    if args.id is not None:
+        row = store.get_brief(args.id)
+        if row is None:
+            raise SystemExit(f"No brief with id {args.id}.")
+    else:
+        rows = store.recent_briefs(args.briefing, limit=1)
+        if not rows:
+            print("No briefs recorded yet.")
+            return
+        row = rows[0]
+
+    print(f"brief #{row['id']}  {row['briefing_id']}  [{row['status']}]  {row['generated_at']}")
+    print(f"  text:    {row['text_path']}")
+    print(f"  audio:   {row['audio_path'] or '—'}")
+    print(f"  prompt:  {row['prompt_path'] or '— (pre-provenance brief)'}")
+    print(f"  inputs:  {row['inputs_path'] or '— (pre-provenance brief)'}")
+
+    ip = row["inputs_path"]
+    if not ip or not Path(ip).exists():
+        if ip:
+            print("  (inputs file missing on disk)")
+        return
+
+    per_source: dict[str, int] = {}
+    total = 0
+    for line in Path(ip).read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        total += 1
+        src = json.loads(line).get("source", "?")
+        per_source[src] = per_source.get(src, 0) + 1
+    print(f"  {total} input item(s) across {len(per_source)} source(s):")
+    for src, n in sorted(per_source.items(), key=lambda kv: -kv[1]):
+        print(f"    {n:4}  {src}")
+    print(f"  → full inputs (content + link_back per item): {ip}")
 
 
 def cmd_run(args) -> None:
@@ -137,6 +186,11 @@ def main() -> None:
     p_hist.add_argument("--briefing", default=None)
     p_hist.add_argument("--limit", type=int, default=20)
     p_hist.set_defaults(func=cmd_history)
+
+    p_show = sub.add_parser("show", help="trace a brief to its sources (provenance)")
+    p_show.add_argument("--briefing", default=None, help="latest brief for this briefing")
+    p_show.add_argument("--id", type=int, default=None, help="a specific brief id (see history)")
+    p_show.set_defaults(func=cmd_show)
 
     args = parser.parse_args()
     args.func(args)

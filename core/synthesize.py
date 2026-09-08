@@ -58,20 +58,15 @@ def _render_items(
     return "\n\n".join(blocks)
 
 
-def synthesize(
+def build_prompt(
     briefing: Briefing,
     items: list[IngestedItem],
     period: tuple[datetime, datetime] | None = None,
-    client: anthropic.Anthropic | None = None,
     source_contexts: dict[str, str] | None = None,
-) -> str:
-    """Generate the written brief for `briefing` from `items`. Returns markdown/
-    script text. Raises if there are no items to synthesize."""
-    if not items:
-        raise ValueError("No items to synthesize.")
-
-    client = client or anthropic.Anthropic()
-
+) -> tuple[str, str]:
+    """Compose the exact (system, user) prompt for a run. Pure and deterministic:
+    the pipeline calls this to save the prompt sidecar, and `synthesize()` calls it
+    to send — same args in, identical prompt out, so the saved copy is exact."""
     window = ""
     if period:
         start, end = period
@@ -86,12 +81,29 @@ def synthesize(
         f"BRIEFING INSTRUCTION:\n{briefing.synthesis_instruction}\n\n"
         f"MESSAGES ({len(items)}):\n{_render_items(items, source_contexts)}"
     )
+    return _SYSTEM, user_prompt
+
+
+def synthesize(
+    briefing: Briefing,
+    items: list[IngestedItem],
+    period: tuple[datetime, datetime] | None = None,
+    client: anthropic.Anthropic | None = None,
+    source_contexts: dict[str, str] | None = None,
+) -> str:
+    """Generate the written brief for `briefing` from `items`. Returns markdown/
+    script text. Raises if there are no items to synthesize."""
+    if not items:
+        raise ValueError("No items to synthesize.")
+
+    client = client or anthropic.Anthropic()
+    system, user_prompt = build_prompt(briefing, items, period, source_contexts)
 
     response = client.messages.create(
         model=MODEL,
         max_tokens=4000,
         thinking={"type": "adaptive"},
-        system=_SYSTEM,
+        system=system,
         messages=[{"role": "user", "content": user_prompt}],
     )
     return "".join(b.text for b in response.content if b.type == "text").strip()

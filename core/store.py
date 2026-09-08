@@ -30,7 +30,9 @@ CREATE TABLE IF NOT EXISTS brief (
     generated_at  TEXT NOT NULL,
     text_path     TEXT,
     audio_path    TEXT,
-    status        TEXT NOT NULL DEFAULT 'ready'
+    status        TEXT NOT NULL DEFAULT 'ready',
+    prompt_path   TEXT,
+    inputs_path   TEXT
 );
 CREATE TABLE IF NOT EXISTS source_state (
     briefing_id     TEXT NOT NULL,
@@ -52,6 +54,15 @@ def _parse(s: str | None) -> datetime | None:
     return datetime.fromisoformat(s) if s else None
 
 
+def _migrate(conn) -> None:
+    """Add columns introduced after a DB was first created (CREATE TABLE IF NOT
+    EXISTS won't touch an existing table). Cheap, idempotent."""
+    cols = {r[1] for r in conn.execute("PRAGMA table_info(brief)").fetchall()}
+    for col in ("prompt_path", "inputs_path"):
+        if col not in cols:
+            conn.execute(f"ALTER TABLE brief ADD COLUMN {col} TEXT")
+
+
 @contextmanager
 def _connect(db_path: Path = DB_PATH):
     """Open a connection, ensure schema (idempotent), commit on success, close."""
@@ -59,6 +70,7 @@ def _connect(db_path: Path = DB_PATH):
     conn = sqlite3.connect(db_path)
     conn.row_factory = sqlite3.Row
     conn.executescript(_SCHEMA)
+    _migrate(conn)
     try:
         yield conn
         conn.commit()
@@ -86,6 +98,8 @@ def record_brief(
     text_path: Path | None,
     audio_path: Path | None,
     status: str = "delivered",
+    prompt_path: Path | None = None,
+    inputs_path: Path | None = None,
     db_path: Path = DB_PATH,
 ) -> int:
     """Insert a brief row; returns its id."""
@@ -93,8 +107,8 @@ def record_brief(
         cur = c.execute(
             """INSERT INTO brief
                (briefing_id, period_start, period_end, generated_at,
-                text_path, audio_path, status)
-               VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                text_path, audio_path, status, prompt_path, inputs_path)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             (
                 briefing_id,
                 _iso(period_start),
@@ -103,6 +117,8 @@ def record_brief(
                 str(text_path) if text_path else None,
                 str(audio_path) if audio_path else None,
                 status,
+                str(prompt_path) if prompt_path else None,
+                str(inputs_path) if inputs_path else None,
             ),
         )
         return cur.lastrowid
@@ -111,6 +127,12 @@ def record_brief(
 def set_status(brief_id: int, status: str, db_path: Path = DB_PATH) -> None:
     with _connect(db_path) as c:
         c.execute("UPDATE brief SET status = ? WHERE id = ?", (status, brief_id))
+
+
+def get_brief(brief_id: int, db_path: Path = DB_PATH) -> sqlite3.Row | None:
+    """One brief row by id (or None)."""
+    with _connect(db_path) as c:
+        return c.execute("SELECT * FROM brief WHERE id = ?", (brief_id,)).fetchone()
 
 
 def recent_briefs_with_audio(
