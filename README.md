@@ -16,34 +16,37 @@ in order. Each has a distinct job; this README is just the map.
 | Doc | What's in it |
 |---|---|
 | **[HANDOFF.md](HANDOFF.md)** | The design: vision, the ontology (Source / Briefing / SourceConfig / Brief / IngestedItem), scope decisions, and the non-negotiable security constraints. Read before writing code. |
-| **[HUMAN_TODO.md](HUMAN_TODO.md)** | The setup only a human can do — API keys, Python environment, Discord token + channel. **Start here to get it running on a new machine.** |
-| **[ROADMAP.md](ROADMAP.md)** | Current status, known gaps/issues (ISSUE-1..8), and remaining work with priorities. **Read before deciding what to build next.** |
+| **[SETUP.md](SETUP.md)** | The stateless "get a fresh clone running" tutorial — keys, env, Discord/Telegram, podcast. **Start here on a new machine.** |
+| **[HUMAN_TODO.md](HUMAN_TODO.md)** | Stateful: what's already done on this machine + what's in your court (human-only tasks — admin shells, accounts). Agents add to it; they don't put their own build queue here. |
+| **[ROADMAP.md](ROADMAP.md)** | Current status, known gaps/issues, and remaining work to build, with priorities. **Read before deciding what to build next.** |
 
 ---
 
 ## Status
 
-Working end-to-end on real data: **Discord ingestion → cross-source Claude
-synthesis → text brief → OpenAI TTS → local file-drop delivery**, with a SQLite
-history + incremental per-source watermark, driven by APScheduler. The framework
-is general and data-driven — adding a source is a config entry, not code.
+Working end-to-end on real data: **Discord + Telegram + RSS ingestion →
+cross-source Claude synthesis → text brief → OpenAI TTS → local + podcast-feed
+delivery** (a private feed over Tailscale, listened to on the phone via Downcast),
+with a SQLite history + incremental per-source watermark, and per-run provenance
+sidecars (exact prompt + raw inputs). The framework is data-driven — adding a
+source is a config entry, not code.
 
 Runs leave a rotating log (`logs/briefing.log`) and drop a loud
 `briefs/FAILED-<briefing>.txt` marker when a source errors, so an expired token
 can't silently empty a brief (ROADMAP ISSUE-3).
 
-Not yet built: Telegram + research/news adapters, and email/web delivery.
-**Reboot survival is intentionally out of scope** — `scheduler run` holds no
-persistent state and missed runs self-heal via the watermark, so keeping it
-alive across reboots is a per-machine deployment choice, not this project's job
-(ROADMAP ISSUE-2). See **ROADMAP.md** for the full list and priorities.
+Not yet built: more research/news adapters (arXiv/HN/GitHub — see ROADMAP's
+tiered list) and email/web-page delivery. **Reboot survival is intentionally out
+of scope** — `scheduler run` holds no persistent state and missed runs self-heal
+via the watermark, so keeping it alive is a per-machine deployment choice, not
+this project's job (ROADMAP ISSUE-2). See **ROADMAP.md** for the full list.
 
 ---
 
 ## Get it running
 
-Full walkthrough (keys, environment, Discord token): **HUMAN_TODO.md**. Quick
-version — requires Python ≥ 3.11:
+Full walkthrough (keys, environment, Discord/Telegram, podcast): **SETUP.md**.
+Quick version — requires Python ≥ 3.11:
 
 ```bash
 cp .env.example .env                             # add ANTHROPIC_API_KEY (+ OPENAI_API_KEY for audio)
