@@ -32,6 +32,10 @@ down, the phone's poll just fails and retries later.
 from __future__ import annotations
 
 import argparse
+import logging
+import sys
+import traceback
+from datetime import datetime
 from pathlib import Path
 
 from flask import Flask, abort, send_from_directory
@@ -39,6 +43,20 @@ from flask import Flask, abort, send_from_directory
 ROOT = Path(__file__).resolve().parent
 BRIEFS_DIR = ROOT / "briefs"
 FEEDS_DIR = BRIEFS_DIR / "feeds"
+LOG_FILE = ROOT / "logs" / "podcast_server.log"
+
+
+def _stdout_usable() -> bool:
+    """A no-console launch (Task Scheduler S4U / pythonw) leaves stdout unwritable;
+    writing to it then crashes the process on the first print()."""
+    try:
+        if sys.stdout is None:
+            return False
+        sys.stdout.write("")
+        sys.stdout.flush()
+        return True
+    except Exception:
+        return False
 
 
 def create_app() -> Flask:
@@ -80,11 +98,25 @@ def main() -> None:
     parser.add_argument("--port", type=int, default=8766)
     args = parser.parse_args()
 
-    print(f"Podcast server on http://127.0.0.1:{args.port}  (Ctrl-C to stop)")
+    # When launched by Task Scheduler (S4U, no console), stdout/stderr are dead and
+    # any write crashes the process before it can bind — and there's no console to
+    # see the error. So when the console isn't usable, send our output AND Flask's
+    # request logging to logs/podcast_server.log, and capture any startup crash.
+    if not _stdout_usable():
+        LOG_FILE.parent.mkdir(parents=True, exist_ok=True)
+        f = open(LOG_FILE, "a", buffering=1, encoding="utf-8", errors="replace")
+        sys.stdout = sys.stderr = f
+        logging.getLogger("werkzeug").addHandler(logging.StreamHandler(f))
+
+    print(f"[{datetime.now():%Y-%m-%d %H:%M:%S}] podcast server on http://127.0.0.1:{args.port}")
     print(f"  feed:  http://127.0.0.1:{args.port}/feed/<briefing>.xml")
     print(f"  audio: http://127.0.0.1:{args.port}/audio/<file>.mp3")
-    # threaded so a player downloading an episode doesn't block the feed poll
-    create_app().run(host="127.0.0.1", port=args.port, debug=False, threaded=True)
+    try:
+        # threaded so a player downloading an episode doesn't block the feed poll
+        create_app().run(host="127.0.0.1", port=args.port, debug=False, threaded=True)
+    except BaseException:  # ensure a task-context crash lands in the log, not the void
+        traceback.print_exc()
+        raise
 
 
 if __name__ == "__main__":
