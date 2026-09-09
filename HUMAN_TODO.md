@@ -29,6 +29,8 @@ collapsed into one-liners over time.
 | 7/27 | Podcast live to your phone end-to-end: **you installed Tailscale + Downcast**, set `podcast_base_url`; Downcast confirmed fetching on-device (Apple Podcasts/Overcast can't) (was §8) |
 | 8/22 | Podcast server root returns 200 → killed the hub's false "delivery down" alarm; twitter-purge retired from hub monitoring |
 | 9/8 | Per-run provenance sidecars: exact prompt + raw inputs saved per brief; `scheduler.py show <briefing>` traces a brief back to its sources |
+| 9/9 | HUMAN_TODO reshaped to ledger + your-court; fresh-clone tutorial split out to SETUP.md |
+| 9/9 | Podcast server made reboot-proof: **you registered the `PodcastServer` S4U task** (boot + logon triggers, restart-on-crash); server hardened for no-console launch. Delivery now survives reboots — verified Running + feed 200 local & tunnel |
 
 Recurring (not a task): the daily 07:00 run and podcast delivery just happen. The
 only thing that needs you is when something breaks — see SETUP.md § Troubleshooting.
@@ -37,38 +39,12 @@ only thing that needs you is when something breaks — see SETUP.md § Troublesh
 
 ## Part 2 — YOUR COURT
 
-**Still open (verified against the machine 2026-09-09):**
-- **Make the podcast server survive reboots** — the one real outstanding item.
+**Nothing open right now** (verified against the machine 2026-09-09).
 
-### Make the podcast server survive reboots (admin PowerShell, ~2 min)
+The last item — making the podcast server survive reboots — is done: the
+`PodcastServer` S4U scheduled task is registered and Running, so delivery comes
+back on its own after a reboot. If it ever *does* stop, it's an incident, not a
+todo: see SETUP.md § Troubleshooting ("App can't reach the feed").
 
-**Why it's yours:** the podcast server (`python -m podcast_server`, port 8766 —
-what your phone fetches from) currently runs only as a hand-started process, so it
-dies on reboot/logout. It's already gone down twice, each time silently stopping
-phone delivery until noticed. The durable fix is a Scheduled Task that starts it at
-boot and restarts it if it crashes — and registering that (S4U, at-boot) needs an
-**elevated** PowerShell. An unelevated shell gets "Access is denied", which is why
-Claude can't do it. (Same reason the hub's Steps 11/12 were yours.)
-
-1. Open an **admin** PowerShell: Win+X → **Terminal (Admin)**.
-2. Paste (registers the task the way the machine's "keep it online" recipe
-   specifies — S4U, at-startup + at-logon, restart-on-crash — and starts it now):
-   ```powershell
-   $py="C:\Users\Stephen\miniforge3\envs\personal-briefing-engine\python.exe"
-   $repo="C:\Users\Stephen\Documents\GitHub\personal-briefing-engine"
-   Register-ScheduledTask -TaskName "PodcastServer" -Force `
-     -Action    (New-ScheduledTaskAction -Execute $py -Argument "-m podcast_server" -WorkingDirectory $repo) `
-     -Trigger   @((New-ScheduledTaskTrigger -AtStartup),(New-ScheduledTaskTrigger -AtLogOn)) `
-     -Principal (New-ScheduledTaskPrincipal -UserId $env:USERNAME -LogonType S4U -RunLevel Limited) `
-     -Settings  (New-ScheduledTaskSettingsSet -StartWhenAvailable -ExecutionTimeLimit ([TimeSpan]::Zero) -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1) -MultipleInstances IgnoreNew)
-   Start-ScheduledTask PodcastServer
-   ```
-3. Verify: `Get-ScheduledTask PodcastServer | Select State` and open
-   `http://127.0.0.1:8766/feed/daily-morning.xml` — it should return the feed.
-4. Until then: phone delivery drops whenever the process isn't running, and the
-   hub's `/status` flags briefing-engine.
-
----
-
-*Nothing else needs you right now. If a question or human-only task comes up in a
-future session, Claude adds it here rather than doing it silently.*
+*If a question or human-only task comes up in a future session, Claude adds it
+here rather than doing it silently.*
