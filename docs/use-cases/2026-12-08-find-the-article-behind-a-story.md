@@ -45,3 +45,38 @@ the 7th."
   should return all of them, with the one he described first.
 - The lookup is deterministic (text match + the inputs file); no model is
   needed for it (his standing preference: deterministic code over agents).
+
+## Second case, same day: a "cluster" sentence from the 12/08 brief
+
+He pasted, from `briefs/daily-morning-20261208T140026Z.md` paragraph 5:
+
+> The semiconductor sources are heavily themed around AI infrastructure and,
+> interestingly, AI eating into chip engineering itself. Semiconductor
+> Engineering ran a cluster of pieces on agentic AI entering test and
+> analytics: engineers can now state intent and let AI build DFT and test
+> workflows, though the industry stays conservative and keeps deterministic
+> checks as a backstop.
+
+"find this one from today's too ... and do the same"
+
+What it took: the brief says "a cluster of pieces", and the inputs file has
+seven Semiconductor Engineering items (lines 21-27). Which one the sentence
+describes had to be settled by checking each item's text for the sentence's
+specific claims ("intent", "DFT", "deterministic", "conservative"). Only line
+21 has all four:
+
+- **The article:** "Agentic AI Accelerates Test And Data Analytics", Anne
+  Meixner, https://semiengineering.com/agentic-ai-accelerates-test-and-data-analytics/
+- The brief's next sentence ("Related pieces...") draws on lines 23-27:
+  "Re-Architecting Analytics Around Workflows, Semiconductor-Specific Compute
+  Engine" (PDF Solutions / Exensio Aurora), "New Frontiers In Multimodal
+  Analytics", "Photonics Qualification Faces High-Volume Test", and the two
+  metrology pieces.
+
+What this adds for the design: the model writing the brief merges several
+inputs into one sentence ("a cluster of pieces"), so a text match on the
+pasted sentence alone finds the paragraph but not the item. Either the brief
+generator records which input ids each sentence used (cheap, at write time),
+or the lookup ranks the candidate items by overlap with the sentence's
+distinctive words (what was done by hand here) and returns the best match
+first, with the rest of the cluster after it.
