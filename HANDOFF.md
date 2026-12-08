@@ -185,3 +185,8 @@ This tool touches the owner's personal accounts. Handle accordingly:
 ## First step for Claude Code
 
 Start at sequence step 1: scaffold the repo, define the ontology in `core/models.py`, and write a sample config (one fake Discord-style source, one fake Telegram source, one daily briefing) — then immediately move to step 2 (fake-data synthesis + TTS) so the consumption experience can be validated before any real ingestion is built.
+
+
+## From the hub, 2026-12-08
+
+Read `docs/FROM-HUB-2026-12-08-source-lookup.md` (second-hand: Steve's ask to pull up the original source for a line of the brief, two worked cases, and the hub's notes).
